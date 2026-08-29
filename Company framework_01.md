@@ -574,6 +574,799 @@ await loginPage.login(
 
 ---
 
+# Question 2: Page Object Model (POM) in Our Framework
+
+## 🎯 Main Question
+**"Show me how POM is implemented in our framework. Pick one real test and trace it from the test file to its Page Object and then to the locators/actions."**
+
+---
+
+## 📚 What is Page Object Model?
+
+POM is a **design pattern** that separates:
+1. **Test Logic** → What to test (test files)
+2. **Page Locators** → Where elements are (locator files)
+3. **Page Actions** → How to interact (page object methods)
+
+### Why Use POM?
+
+| Benefit | Description |
+|---------|-------------|
+| **Reusability** | Write once, use in multiple tests |
+| **Maintainability** | UI changes? Update one locator file, not 50 tests |
+| **Readability** | Tests read like plain English |
+| **Single Source of Truth** | One place for each locator/action |
+
+---
+
+## 🏗️ POM Architecture in Our Framework
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  Test File (tests/**/*.spec.js)                             │
+│  - Test logic only                                          │
+│  - Calls page object methods                                │
+│  - Contains NO locators or Playwright actions               │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ↓ uses
+┌─────────────────────────────────────────────────────────────┐
+│  Page Object (page-objects/**/*.page.js)                    │
+│  - Contains methods (actions)                               │
+│  - Uses locators from locator files                         │
+│  - Encapsulates business logic                              │
+└────────────────────┬────────────────────────────────────────┘
+                     │
+                     ↓ uses
+┌─────────────────────────────────────────────────────────────┐
+│  Locator File (page-objects/locators/**/*.locators.js)      │
+│  - Contains ALL selectors                                   │
+│  - Single source of truth for element locations             │
+│  - Wrapped with guardLocators() for safety                  │
+└─────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 📁 Actual Folder Structure
+
+```
+dxne-test-suite-pw/
+├── tests/                           # Test specs
+│   ├── 3DAuthor/
+│   │   ├── 3D008_HoleCommand/
+│   │   │   └── 3D008_01_CreateHole/
+│   │   │       └── 3D035012.spec.js  ← TEST FILE
+│   │   ├── 3D004_SketchCommand/
+│   │   ├── 3D005_ExtrudeCommand/
+│   │   └── ...
+│   ├── 2DAuthor/
+│   ├── Assembly/
+│   └── base-test.js                 # Base fixtures
+│
+├── page-objects/                    # Page Objects
+│   ├── index.js                     # Central exports
+│   ├── base/
+│   │   └── BasePage.js             # Base class for all POs
+│   ├── 3DAuthor/
+│   │   ├── index.js
+│   │   ├── 3DAuthor.page.js        # Main 3D Author PO
+│   │   ├── hole.page.js            ← PAGE OBJECT (Hole feature)
+│   │   ├── sketch.page.js
+│   │   ├── extrude.page.js
+│   │   └── ... (70+ page objects)
+│   ├── 2DAuthor/
+│   ├── locators/                   # Locator files
+│   │   ├── locator-guard.js        # Locator safety wrapper
+│   │   ├── hole.locators.js        ← LOCATORS (Hole selectors)
+│   │   ├── sketch.locators.js
+│   │   ├── login.locators.js
+│   │   └── ... (85+ locator files)
+│   ├── login.page.js               # Login PO
+│   ├── projects.page.js            # Projects PO
+│   └── common.page.js              # Common utilities
+│
+└── testData/
+    └── coordinates/
+        └── model-coordinates.js    # Expected model states
+```
+
+---
+
+## 🔍 Real Example: Complete Flow Trace
+
+Let's trace **Test 3D035012** (Create Simple Hole) from test → page object → locators → browser.
+
+---
+
+### 1️⃣ Test File: `tests/.../3D035012.spec.js`
+
+```javascript
+/**
+ * Test: 3D035012
+ * Title: Validate Simple hole Creation with Hole extent as through body
+ * @testId  3D035012
+ * @module  3D008_HoleCommand
+ */
+
+// Import test and expect from base-test
+const { test, expect } = require('../../../base-test');
+
+// Import feature-specific page object
+const { HolePage } = require('../../../../page-objects/3DAuthor');
+
+// Import test data
+const { MODEL_COORDINATES } = require('../../../../testData/coordinates/model-coordinates');
+
+const testId = '3D035012';
+const testName = 'Validate Simple hole Creation with Hole extent as through body';
+
+test.describe('3D008_HoleCommand - Create Simple Hole', () => {
+  
+  test(`${testId} - ${testName}`, { tag: ['@basic'] }, 
+    async ({ page, loginPage, projectsPage, threeDAuthor }) => {
+    //      ↑       ↑           ↑               ↑
+    //   Built-in  Custom      Custom          Custom
+    //   fixture   fixture     fixture         fixture
+    
+    // Instantiate feature-specific page object
+    const holePage = new HolePage(page, threeDAuthor);
+    //    ↑ Create HolePage instance
+    
+    // ─────────────────────────────────────────────────────────────
+    // STEP 1: Login
+    // ─────────────────────────────────────────────────────────────
+    await test.step('Step 1: Login to NX Designcenter', async () => {
+      await loginPage.performLogin();  // ← Calls LoginPage method
+    });
+    
+    // ─────────────────────────────────────────────────────────────
+    // STEP 2: Open File
+    // ─────────────────────────────────────────────────────────────
+    const projectName = '3D008_HoleCommand';
+    const fileName = 'CreateHoleTestFile.prt';
+    
+    await test.step('Step 2: Open file in 3D Author', async () => {
+      await threeDAuthor.openFileIn3DAuthor({  // ← Calls ThreeDAuthorPage method
+        projectName,
+        fileName,
+        replace: false,
+        source: 'file',
+      });
+    });
+    
+    // ─────────────────────────────────────────────────────────────
+    // STEP 3: Click Hole Command
+    // ─────────────────────────────────────────────────────────────
+    await test.step('Step 3: Click Hole Command', async () => {
+      await threeDAuthor.clickHoleCommand({}, {});  // ← Calls ThreeDAuthorPage method
+    });
+    
+    // ─────────────────────────────────────────────────────────────
+    // STEP 4: Execute Hole Command
+    // ─────────────────────────────────────────────────────────────
+    const holePosition = ['CreateHoleTest_VerticalPlanarFace'];
+    const holeType = 'Simple';
+    const parametersAndValues = { Extent: 'Through Body' };
+    
+    await test.step('Step 4: Execute Hole Command', async () => {
+      await holePage.executeHoleCommand({  // ← Calls HolePage method
+        createHole: true,
+        locationType: 'Select Point',
+        holePosition,
+        holeType,
+        pressEnterKey: true,
+        parametersAndValues,
+      }, {});
+    });
+    
+    // ─────────────────────────────────────────────────────────────
+    // STEP 5: Assert Model State
+    // ─────────────────────────────────────────────────────────────
+    const expectedModelState = MODEL_COORDINATES.CreateHoleTest_SimpleHoleWithThroughBody;
+    
+    await test.step('Step 5: Assert model state', async () => {
+      await threeDAuthor.assertModel({  // ← Calls ThreeDAuthorPage method
+        assertArray: expectedModelState,
+      }, {});
+    });
+  });
+});
+```
+
+**Key Points:**
+- ✅ Test contains **ZERO** locators
+- ✅ Test contains **ZERO** `.click()`, `.fill()`, `.press()` actions
+- ✅ Test only calls **page object methods**
+- ✅ Test reads like plain English
+
+---
+
+### 2️⃣ Page Object: `page-objects/3DAuthor/hole.page.js`
+
+```javascript
+/**
+ * Hole Page Object
+ * @zelxFile zelx-testsuite/test/page-objects/3DAuthor/hole.js
+ * Playwright port of hole.js
+ */
+const { expect } = require('@playwright/test');
+const { BasePage } = require('../base');
+const { HOLE_LOCATORS } = require('../locators/hole.locators');  // ← Import locators
+const testConstant = require('../../testData/test-constant');
+
+class HolePage extends BasePage {  // ← Extends BasePage
+  /**
+   * @param {import('@playwright/test').Page} page
+   * @param {import('./3DAuthor.page').ThreeDAuthorPage} threeDAuthorPage
+   */
+  constructor(page, threeDAuthorPage) {
+    super(page);  // ← Gives access to this.page
+    this.threeDAuthorPage = threeDAuthorPage;  // ← Reference to main 3D Author PO
+  }
+
+  // ═══════════════════════════════════════════════════════════════════
+  // LOCATORS / GETTERS
+  // ═══════════════════════════════════════════════════════════════════
+  // These are getter properties that return Playwright locators
+  // They use selectors from HOLE_LOCATORS
+
+  /** Hole command button in ribbon */
+  get holeButton() { 
+    return this.page.locator(HOLE_LOCATORS.holeButton); 
+  }
+  
+  /** Hole dialog title */
+  get holeDialog() { 
+    return this.page.locator(HOLE_LOCATORS.holeDialog); 
+  }
+  
+  /** Hole type dropdown field */
+  get holetypeField() { 
+    return this.page.locator(HOLE_LOCATORS.holetypeField); 
+  }
+  
+  /** Hole type dropdown toggle */
+  get holeTypeDropdown() { 
+    return this.page.locator(HOLE_LOCATORS.holeTypeDropdown).first(); 
+  }
+  
+  /** Simple hole diameter input */
+  get holeDiameter_Simple() { 
+    return this.page.locator(HOLE_LOCATORS.holeDiameter_Simple); 
+  }
+  
+  /** Simple hole diameter unit */
+  get holeDiameterUnit_Simple() { 
+    return this.page.locator(HOLE_LOCATORS.holeDiameterUnit_Simple); 
+  }
+  
+  /** Limit section (extent settings) */
+  get limitSection() { 
+    return this.page.locator(HOLE_LOCATORS.limitSection); 
+  }
+  
+  /** Extent field (Through Body, Value, Until Selected, etc.) */
+  get limitSection_ExtentField() { 
+    return this.page.locator(HOLE_LOCATORS.limitSection_ExtentField); 
+  }
+  
+  /** Extent dropdown toggle */
+  get limitSection_ExtentDropDown() { 
+    return this.page.locator(HOLE_LOCATORS.limitSection_ExtentDropDown).first(); 
+  }
+  
+  /** Hole position status (asterisk indicator) */
+  get holePositionStatus() { 
+    return this.page.locator(HOLE_LOCATORS.holePositionStatus).filter({ visible: true }); 
+  }
+  
+  // ... 50+ more locator getters
+
+  // ═══════════════════════════════════════════════════════════════════
+  // METHODS / ACTIONS
+  // ═══════════════════════════════════════════════════════════════════
+  
+  /**
+   * @zelxMethod executeHoleCommand
+   * @zelxFile zelx-testsuite/test/page-objects/3DAuthor/hole.js
+   * @description Executes the complete hole creation workflow
+   * @param {object} infoObject - Configuration object
+   * @param {object} outputResponse - Passthrough response object
+   * @returns {Promise<object>} outputResponse
+   */
+  async executeHoleCommand(infoObject, outputResponse) {
+    const {
+      createHole,
+      locationType,
+      holePosition,
+      holeType,
+      pressEnterKey,
+      parametersAndValues,
+    } = infoObject;
+    
+    console.log('Executing hole command with parameters:', infoObject);
+    
+    // Wait for dialog to appear
+    await this.holeDialog.waitFor({ state: 'visible', timeout: 10000 });
+    
+    // Select hole type if specified
+    if (holeType) {
+      await this.selectHoleType(holeType);  // ← Calls another method
+    }
+    
+    // Select hole position (coordinates from MODEL_COORDINATES)
+    if (holePosition && holePosition.length > 0) {
+      await this.selectHolePosition(holePosition);  // ← Calls another method
+    }
+    
+    // Set hole parameters (diameter, extent, etc.)
+    if (parametersAndValues) {
+      await this.setHoleParameters(parametersAndValues);  // ← Calls another method
+    }
+    
+    // Press Enter if specified
+    if (pressEnterKey) {
+      await this.page.keyboard.press('Enter');
+    }
+    
+    // Create the hole
+    if (createHole) {
+      await this.threeDAuthorPage.dialogOkButton.click();
+      await this.page.waitForTimeout(1000);
+    }
+    
+    return outputResponse;
+  }
+  
+  /**
+   * @description Selects hole type from dropdown
+   * @param {string} holeType - 'Simple', 'Counterbore', 'Countersink', 'Tapered', 'Threaded'
+   */
+  async selectHoleType(holeType) {
+    await this.holeTypeDropdown.waitFor({ state: 'visible' });
+    await this.holeTypeDropdown.click();
+    
+    const option = this.page.getByRole('option', { name: holeType, exact: true });
+    await option.waitFor({ state: 'visible' });
+    await option.click();
+    
+    await this.page.waitForTimeout(500);
+  }
+  
+  /**
+   * @description Selects hole position on model
+   * @param {Array<string>} positions - Array of coordinate keys from MODEL_COORDINATES
+   */
+  async selectHolePosition(positions) {
+    for (const coordKey of positions) {
+      await this.threeDAuthorPage.clickCanvasXYZ({
+        objectSelection: coordKey,
+      }, {});
+    }
+  }
+  
+  /**
+   * @description Sets hole parameters (extent, diameter, etc.)
+   * @param {object} params - Key-value pairs of parameter names and values
+   */
+  async setHoleParameters(params) {
+    for (const [paramName, paramValue] of Object.entries(params)) {
+      if (paramName === 'Extent') {
+        await this.setExtent(paramValue);
+      } else if (paramName === 'Diameter') {
+        await this.holeDiameter_Simple.fill(String(paramValue));
+      }
+      // ... handle other parameters
+    }
+  }
+  
+  /**
+   * @description Sets hole extent (Through Body, Value, Until Selected, etc.)
+   * @param {string} extentType - Extent type to select
+   */
+  async setExtent(extentType) {
+    await this.limitSection_ExtentDropDown.waitFor({ state: 'visible' });
+    await this.limitSection_ExtentDropDown.click();
+    
+    const option = this.page.getByRole('option', { name: extentType, exact: true });
+    await option.waitFor({ state: 'visible' });
+    await option.click();
+    
+    await this.page.waitForTimeout(500);
+  }
+  
+  // ... 20+ more methods
+}
+
+module.exports = { HolePage };
+```
+
+**Key Points:**
+- ✅ Extends `BasePage` to get `this.page`
+- ✅ Imports locators from `HOLE_LOCATORS`
+- ✅ Locators defined as **getter properties**
+- ✅ Methods contain **business logic** (how to create a hole)
+- ✅ Methods use locators, **not raw selectors**
+
+---
+
+### 3️⃣ Locators File: `page-objects/locators/hole.locators.js`
+
+```javascript
+/**
+ * Hole Command Locators
+ * Selectors for Hole command and hole-related operations
+ * Cross-referenced against zelx-testsuite/test/page-objects/3DAuthor/hole.js
+ */
+const { guardLocators } = require('./locator-guard');  // ← Import safety guard
+
+const HOLE_LOCATORS = {
+  // ─── Hole Command Button ───────────────────────────────────────
+  holeCommand: '[button-id="Command_Hole"]',
+  holeButton: '[button-id="Command_Hole"]',
+  
+  // ─── Hole Dialog ───────────────────────────────────────────────
+  holeDialog: 'div.sw-popup-contentContainer div.aw-panel-caption',
+  
+  // ─── Hole Type ─────────────────────────────────────────────────
+  holeTypeField: '[aria-label="Type"]',
+  holetypeField: '[aria-label="Type"]',
+  holeTypeDropdown: '//span[contains(text(),"Type")]//following-sibling::div//child::div[@class="sw-widget-iconContainer"]',
+  
+  // ─── Sizing Method ─────────────────────────────────────────────
+  sizingMethodField: '[aria-label="Sizing Method"]',
+  sizingMethodDropdown: '//span[contains(text(),"Sizing Method")]//following-sibling::div//child::div[@class="sw-widget-iconContainer"]',
+  
+  // ─── Point Selection ───────────────────────────────────────────
+  specifyPointField: 'button[id=".HolePosition.Point.SelectPoint"]',
+  createPointButton: 'button:has(span[icon-id="SVG_Hole-Sketch"])',
+  projectPointOntoTargetCheckbox: 'input[data-locator="Project point onto target"]',
+  
+  // ─── Position Status ───────────────────────────────────────────
+  holePositionStatus: 'button[id=".HolePosition.Point.SelectPoint"] span[icon-id="asterisk"]',
+  
+  // ─── Hole Diameter (Simple) ────────────────────────────────────
+  holeDiameterSimple: 'div[id=".GeneralSimpleHoleDiameter"] input',
+  holeDiameter_Simple: 'div[id=".GeneralSimpleHoleDiameter"] input',
+  holeDiameterUnitSimple: 'div[id=".GeneralSimpleHoleDiameter"] div.units',
+  holeDiameterUnit_Simple: 'div[id=".GeneralSimpleHoleDiameter"] div.units',
+  
+  // ─── Extent Settings ───────────────────────────────────────────
+  limitSection: 'div[id=".Limit"]',
+  limitSectionExpandCollapseBtn: 'div[id=".Limit"] button.sectionHeader',
+  limitSection_ExtentField: '[aria-label="Extent"]',
+  limitSection_ExtentDropDown: '//span[contains(text(),"Extent")]//following-sibling::div//child::div[@class="sw-widget-iconContainer"]',
+  limitSection_holeDepth_Simple: 'div[id=".GeneralSimpleHoleDepth"] input',
+  
+  // ─── Counterbore Settings ──────────────────────────────────────
+  holeDiameter_CounterBore: 'div[id=".GeneralCounterboreHoleDiameter"] input',
+  holeDiameterUnit_CounterBore: 'div[id=".GeneralCounterboreHoleDiameter"] div.units',
+  counterBoreDiameter: 'div[id=".CounterboreDiameter"] input',
+  counterBoreDiameterUnit: 'div[id=".CounterboreDiameter"] div.units',
+  
+  // ─── Countersink Settings ──────────────────────────────────────
+  holeDiameter_CounterSunk: 'div[id=".GeneralCountersinkHoleDiameter"] input',
+  holeDiameterUnit_CounterSunk: 'div[id=".GeneralCountersinkHoleDiameter"] div.units',
+  counterSunkDiameter: 'div[id=".CountersinkDiameter"] input',
+  
+  // ─── Tapered Settings ──────────────────────────────────────────
+  holeDiameter_Tapered: 'div[id=".GeneralTaperedHoleDiameter"] input',
+  holeDiameterUnit_Tapered: 'div[id=".GeneralTaperedHoleDiameter"] div.units',
+  taperAngle: 'div[id=".TaperAngle"] input',
+  
+  // ─── Thread Settings ───────────────────────────────────────────
+  threadSizeDropDown: '//span[contains(text(),"Thread Size")]//following-sibling::div//child::div[@class="sw-widget-iconContainer"]',
+  threadSizeField: '[aria-label="Thread Size"]',
+  threadStandardDropDown: '//span[contains(text(),"Thread Standard")]//following-sibling::div//child::div[@class="sw-widget-iconContainer"]',
+  threadStandardField: '[aria-label="Thread Standard"]',
+  
+  // ─── Dynamic Locators (Functions) ──────────────────────────────
+  resizeDialogValueLocator: (resizeLable) => 
+    `//div[text()='${resizeLable}']//following::input[@type='text'][1]`,
+  
+  threadStandardOptions: (standard) => 
+    `//div[@role='option']//div[text()='${standard}']`,
+  
+  threadSizeOptions: (size) => 
+    `//div[@role='option']//div[text()='${size}']`,
+  
+  // ... 50+ more locators
+};
+
+// ⚠️ IMPORTANT: Wrap with guardLocators for runtime safety
+// Throws error if accessing undefined locator key (catches typos)
+module.exports = { 
+  HOLE_LOCATORS: guardLocators(HOLE_LOCATORS, 'HOLE_LOCATORS') 
+};
+```
+
+**Key Points:**
+- ✅ **Single source of truth** for all hole-related selectors
+- ✅ Organized by section (dialog, type, extent, etc.)
+- ✅ Contains **static** and **dynamic** (function) locators
+- ✅ Wrapped with `guardLocators()` for safety (catches typos)
+- ✅ Cross-referenced with original zelx-testsuite
+
+---
+
+## 🔄 Complete Flow: Test → Page Object → Locators → Browser
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│ 1. TEST FILE: 3D035012.spec.js                                  │
+│    await holePage.executeHoleCommand({                          │
+│      holeType: 'Simple',                                        │
+│      holePosition: ['CreateHoleTest_VerticalPlanarFace'],       │
+│      parametersAndValues: { Extent: 'Through Body' }            │
+│    }, {});                                                      │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     ↓ calls method
+┌─────────────────────────────────────────────────────────────────┐
+│ 2. PAGE OBJECT: hole.page.js                                    │
+│    async executeHoleCommand(infoObject, outputResponse) {       │
+│      await this.holeTypeDropdown.click();                       │
+│      const option = this.page.getByRole('option', {...});       │
+│      await option.click();                                      │
+│      ...                                                        │
+│    }                                                            │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     ↓ uses getter
+┌─────────────────────────────────────────────────────────────────┐
+│ 3. PAGE OBJECT GETTER: hole.page.js                             │
+│    get holeTypeDropdown() {                                     │
+│      return this.page.locator(HOLE_LOCATORS.holeTypeDropdown);  │
+│    }                                                            │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     ↓ retrieves selector
+┌─────────────────────────────────────────────────────────────────┐
+│ 4. LOCATORS FILE: hole.locators.js                              │
+│    HOLE_LOCATORS = {                                            │
+│      holeTypeDropdown: '//span[contains(text(),"Type")]//...'   │
+│    }                                                            │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     ↓ passes to Playwright
+┌─────────────────────────────────────────────────────────────────┐
+│ 5. PLAYWRIGHT                                                   │
+│    page.locator('//span[contains(text(),"Type")]//...')         │
+│      .click()                                                   │
+└────────────────────┬────────────────────────────────────────────┘
+                     │
+                     ↓ interacts with
+┌─────────────────────────────────────────────────────────────────┐
+│ 6. BROWSER                                                      │
+│    Finds element matching selector                              │
+│    Performs click action                                        │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## 📊 POM Layer Responsibilities
+
+| Layer | Responsibility | What It Contains |
+|-------|----------------|------------------|
+| **Test** | Test logic only | test.step(), method calls, test data |
+| **Page Object** | Business logic | Methods, getters, workflows |
+| **Locators** | Element selectors | CSS, XPath selectors |
+| **Base Page** | Common utilities | Shared functionality |
+| **Browser** | Actual interaction | Clicks, fills, assertions |
+
+---
+
+## 🎤 Interview Answer (60-Second Script)
+
+**Interviewer:** *"How is POM implemented in your framework?"*
+
+**Your Answer:**
+
+> "Our framework implements POM with **three-layer separation**: test logic, page objects, and locators.
+> 
+> Let me trace a real example - **Test 3D035012** for creating a hole:
+> 
+> **Layer 1 - Test File** (`3D035012.spec.js`):
+> - Contains ONLY test logic - no locators, no Playwright actions
+> - Calls page object methods: `holePage.executeHoleCommand({...})`
+> - Test reads like plain English
+> 
+> **Layer 2 - Page Object** (`hole.page.js`):
+> - Extends `BasePage` to get `this.page`
+> - Contains methods like `executeHoleCommand()`, `selectHoleType()`, `setHoleParameters()`
+> - Uses locators from `HOLE_LOCATORS` object
+> - Defines getters: `get holeTypeDropdown() { return this.page.locator(HOLE_LOCATORS.holeTypeDropdown); }`
+> - Encapsulates business logic (HOW to create a hole)
+> 
+> **Layer 3 - Locators File** (`hole.locators.js`):
+> - Single source of truth for ALL hole-related selectors
+> - Contains 50+ selectors like `holeButton`, `holeTypeDropdown`, `holeDiameter_Simple`
+> - Wrapped with `guardLocators()` which throws errors on typos
+> - If UI changes, we update ONE file, not 50 tests
+> 
+> **Benefits:**
+> 1. **Reusability** - `executeHoleCommand()` used by 20+ tests
+> 2. **Maintainability** - UI change? Update one locator
+> 3. **Readability** - Tests are self-documenting
+> 4. **Safety** - Locator guard catches typos at runtime
+> 
+> We have 70+ page objects in `3DAuthor/`, 85+ locator files, and all extend `BasePage` for common functionality."
+
+---
+
+## ✅ Key Files Summary
+
+| File Type | Path | Purpose | Example |
+|-----------|------|---------|---------|
+| **Test** | `tests/**/*.spec.js` | Test logic only | `3D035012.spec.js` |
+| **Page Object** | `page-objects/**/*.page.js` | Actions & methods | `hole.page.js` |
+| **Locators** | `page-objects/locators/*.locators.js` | Selectors | `hole.locators.js` |
+| **Base Page** | `page-objects/base/BasePage.js` | Common functionality | `BasePage.js` |
+| **Index** | `page-objects/index.js` | Central exports | Exports all POs |
+
+---
+
+## 🔥 Practice Questions
+
+### Q1: What are the three layers of POM in our framework?
+**Answer:**
+1. **Test Layer** - Test logic in `.spec.js` files
+2. **Page Object Layer** - Methods and getters in `.page.js` files
+3. **Locator Layer** - Selectors in `.locators.js` files
+
+---
+
+### Q2: Why do we separate locators into separate files?
+**Answer:**
+1. **Single source of truth** - One locator per element
+2. **Easy maintenance** - UI change? Update one file
+3. **Reusability** - Multiple page objects can share common locators
+4. **Safety** - `guardLocators()` catches typos
+5. **Clear organization** - 85+ locator files, easy to find
+
+---
+
+### Q3: What is the purpose of `BasePage` class?
+**Answer:**
+- **Provides `this.page`** to all page objects through inheritance
+- **Common utilities** available to all POs (waitForNetworkIdle, etc.)
+- **Consistency** - all POs follow same pattern
+- **Single place** to add framework-wide functionality
+
+---
+
+### Q4: Show me the flow when a test calls a page object method
+
+```
+Test: await holePage.executeHoleCommand({...})
+  ↓
+Page Object: async executeHoleCommand(info, output) {
+  await this.holeTypeDropdown.click();  // ← getter call
+}
+  ↓
+Getter: get holeTypeDropdown() {
+  return this.page.locator(HOLE_LOCATORS.holeTypeDropdown);
+}
+  ↓
+Locators: HOLE_LOCATORS = {
+  holeTypeDropdown: '//span[contains(text(),"Type")]//...'
+}
+  ↓
+Playwright: page.locator('//span...').click()
+  ↓
+Browser: Clicks the element
+```
+
+---
+
+### Q7: What is the (infoObject, outputResponse) pattern?
+**Answer:**
+- **Standard method signature** for page object methods
+- `infoObject` - input parameters (configuration object)
+- `outputResponse` - passthrough object for chaining/debugging
+- **Consistent interface** across all page objects
+
+Example:
+```javascript
+async executeHoleCommand(infoObject, outputResponse) {
+  const { holeType, holePosition, parametersAndValues } = infoObject;
+  // ... implementation
+  return outputResponse;
+}
+
+// Usage:
+await holePage.executeHoleCommand({
+  holeType: 'Simple',
+  holePosition: ['coord1'],
+}, {});
+```
+
+---
+
+### Q8: How does our POM differ from basic POM?
+**Answer:**
+
+| Aspect | Basic POM | Our Framework POM |
+|--------|-----------|-------------------|
+| **Locators** | In page object | Separate `.locators.js` files |
+| **Getters** | Direct properties | Getter functions with lazy evaluation |
+| **Base class** | Optional | All extend `BasePage` |
+| **Method pattern** | Varies | Standard `(infoObject, outputResponse)` |
+
+---
+
+---
+
+### Q10: How do we handle dynamic locators?
+
+**Answer:**
+Dynamic locators are **functions** in the locator file:
+
+```javascript
+// In hole.locators.js:
+HOLE_LOCATORS = {
+  // Static locator
+  holeButton: '[button-id="Command_Hole"]',
+  
+  // Dynamic locator (function)
+  threadSizeOptions: (size) => `//div[@role='option']//div[text()='${size}']`,
+};
+
+// In hole.page.js:
+threadSizeOptions(size) { 
+  return this.page.locator(HOLE_LOCATORS.threadSizeOptions(size)); 
+}
+
+// Usage:
+await this.threadSizeOptions('M8').click();
+```
+
+---
+
+## 💡 Key Takeaways
+
+1. ✅ **Three-layer separation**: Tests → Page Objects → Locators
+2. ✅ **Tests contain ZERO locators** - only method calls
+3. ✅ **Page objects contain methods** - business logic
+4. ✅ **Locators in separate files** - single source of truth
+5. ✅ **All POs extend BasePage** - consistent structure
+6. ✅ **guardLocators() for safety** - catches typos
+7. ✅ **Getters for locators** - lazy evaluation, fresh locators
+8. ✅ **Standard method pattern** - (infoObject, outputResponse)
+9. ✅ **70+ page objects, 85+ locator files** - extensive coverage
+10. ✅ **Easy maintenance** - UI change? Update one locator file
+
+---
+
+## 📌 Common Interview Follow-ups
+
+**Q:** "What happens if we need to change a UI selector?"
+
+**A:** "We update the selector in the locator file (e.g., `hole.locators.js`). Because all page objects and tests use that centralized locator, the change propagates automatically. Zero test changes needed."
+
+---
+
+**Q:** "How do you handle multiple elements with the same selector?"
+
+**A:** "We use Playwright's `.first()`, `.last()`, `.nth(index)`, or add more specific selectors. In our framework, we document why `.first()` is needed with a comment."
+
+```javascript
+get holeTypeDropdown() { 
+  // Using .first() because dialog may have multiple dropdowns
+  return this.page.locator(HOLE_LOCATORS.holeTypeDropdown).first(); 
+}
+```
+
+---
+
+**Q:** "Can you show me a complete method in a page object?"
+
+**A:** *(Reference the `executeHoleCommand()` method above)*
+
+---
+
 # 3. Custom Fixture Framework
 
 The project uses:
