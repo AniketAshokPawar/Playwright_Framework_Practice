@@ -679,3 +679,88 @@ One-line memory trick
 | **Script** | Commands/instructions |
 | **Runner** | Machine/agent doing the work |
 | **Artifact** | Output saved after execution |
+
+
+Based on what you described, the flow is approximately:
+
+```
+Feature Branch
+     ↓
+Developer/Tester pushes code
+     ↓
+CI Pipeline runs
+     ↓
+Tests / Validation
+     ↓
+Code Review
+     ↓
+Merge into DEV branch
+     ↓
+────────────────────────
+        DEV Environment
+────────────────────────
+     ↓
+Weekly release
+     ↓
+Merge/Push to QA branch
+     ↓
+Deploy to QA Environment
+────────────────────────
+     ↓
+Monthly release
+     ↓
+Merge/Push to PROD branch
+     ↓
+Deploy to Production
+```
+
+How CI and CD fit into your company flow
+----------------------------------------
+
+### 🔵 CI part
+
+```
+Feature Branch
+      ↓
+Code Push
+      ↓
+Pipeline runs
+      ↓
+Tests execute
+      ↓
+Validation passes
+      ↓
+Reviewer approves
+      ↓
+Merge into DEV branch
+```
+
+This is primarily **CI** because you are continuously integrating code changes and validating them before merging.
+
+* * * * *
+
+### 🟢 CD part
+
+After the code is merged and promoted through environments:
+
+```
+DEV
+ ↓
+Weekly
+ ↓
+QA
+ ↓
+Monthly
+ ↓
+PROD
+```
+
+This is the **release/deployment side**, which falls under **CD**.
+
+So in your company:
+
+```
+CI = Feature Branch → Test → Review → Merge to DEV
+
+CD = DEV → QA → PROD
+```
