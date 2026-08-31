@@ -599,3 +599,354 @@ BasePage
         =
 Scalable Playwright Framework
 ```
+# Test Data Management & Data-Driven Testing (DDT)
+
+## Overview
+
+Test data is centralized in `testData/` folder with coordinate-driven testing as the primary DDT pattern.
+
+---
+
+## **1. Coordinate Data Files** (Primary DDT Pattern)
+
+📁 **Location**: `testData/coordinates/`
+
+### Main Coordinate Files
+
+| File | Used In | Purpose |
+|------|---------|---------|
+| **`model-coordinates.js`** | 150+ test files | 3D world coordinates for model features |
+| **`sketch-coordinates.js`** | Sketch tests | Sketch operation coordinates |
+| **`expected-model-states.js`** | Model validation | Expected model properties after operations |
+| **`drawingCommands_Coordinates.js`** | 2D Author tests | 2D drawing coordinates |
+| **`draftModelCoordinates.js`** | Draft commands | Draft-specific coordinates |
+
+### Feature-Specific Files
+
+```
+extrudeModelCoordinates.js       → 3D Extrude operations
+blendModelCoordinates.js         → Blend operations
+chamferModelCoordinates.js       → Chamfer operations
+mirrorModelCoordinates.js        → Mirror operations
+patternModelCoordinates.js       → Pattern operations
+revolveModelCoordinates.js       → Revolve operations
+sweepModelCoordinates.js         → Sweep operations
+sheetMetalCoordinates.js         → Sheet metal operations
+assemblyConstraintCoordinates.js → Assembly constraints
+```
+
+### Usage Example
+
+```javascript
+// Import coordinates
+const { MODEL_COORDINATES } = require('../../../../testData/coordinates/model-coordinates');
+
+// Use coordinate key in test
+const holePosition = ['CreateHoleTest_VerticalPlanarFace'];
+
+await test.step('Step 4: Execute Hole Command', async () => {
+  await holePage.executeHoleCommand({
+    holePosition,  // References MODEL_COORDINATES internally
+    holeType: 'Simple',
+    parametersAndValues: { Extent: 'Through Body' },
+  }, {});
+});
+
+// Validate model state
+const expectedModelState = MODEL_COORDINATES.CreateHoleTest_SimpleHoleWithThroughBody;
+
+await test.step('Step 5: Assert model state', async () => {
+  await threeDAuthor.assertModel({
+    assertArray: expectedModelState,
+  }, {});
+});
+```
+
+### Coordinate Data Format
+
+```javascript
+// model-coordinates.js
+const MODEL_COORDINATES = {
+  // Format: [x, y, z] - World coordinates
+  CreateHoleTest_VerticalPlanarFace: [
+    307.5127258300781, 
+    1115.0184688898626, 
+    -208.46126578946405
+  ],
+  
+  // Body ID reference
+  CreateHoleTest_VerticalPlanarFace_BodyId: "1:CreateHoleTestFile.prt|JRkm",
+  
+  // Expected model state after operation
+  CreateHoleTest_SimpleHoleWithThroughBody: [
+    {
+      faces: 7,
+      edges: 5,
+      minRadiusCurvature: 6.736292171330276e-14,
+      surfaceArea: 730733.4317833928,
+      color: 129,
+    },
+    {
+      faces: 16,
+      edges: 41,
+      minRadiusCurvature: 5,
+      surfaceArea: 525247.3415581036,
+      color: 129,
+    },
+  ],
+};
+```
+
+---
+
+## **2. User Pool Data** (User Iteration DDT)
+
+📁 **Location**: `testData/test-users/`
+
+### Files
+- `test-users.js` - User credential management
+- `config/users.json` - User credentials (username/password)
+- `config/accounts.js` - Account mapping per environment
+
+### Usage Example
+
+```javascript
+const { getTestUser } = require('../../testData/test-users/test-users');
+
+// Get specific user
+await loginPage.performLogin({ userType: 'member1' });
+
+// Iterate over user pool (DDT pattern)
+const allUsers1Keys = [
+  ...Array.from({ length: 30 }, (_, i) => `member${i + 1}`),
+  'member52', 'member53', 'member54',
+];
+
+const allUsers1 = allUsers1Keys.map((key) => ({ key, ...getTestUser(key) }));
+
+for (const user of allUsers1) {
+  test(`Test for ${user.key}`, async ({ page, loginPage }) => {
+    await loginPage.performLogin({ userType: user.key });
+    // Test steps...
+  });
+}
+```
+
+**Example File**: `tests/deleteProjectsForAllUsers/deleteProjectsForAllUsers.spec.js` (iterates 33 users)
+
+---
+
+## **3. Test Constants** (Configuration DDT)
+
+📁 **Location**: `testData/test-constant.js`
+
+### Constant Types
+
+| Category | Examples | Usage |
+|----------|----------|-------|
+| **Timing** | `waitFor1Sec`, `waitFor5Sec`, `waitFor30Sec` | Standardized wait times |
+| **Environment** | `environment`, `region` | Environment configuration |
+| **Runtime** | `jsonId`, `testName`, `projectName` | Set by `testConstantInitializer` fixture |
+
+### Usage Example
+
+```javascript
+const testConstant = require('../../../testData/test-constant');
+
+// Use timing constants
+await page.waitForTimeout(testConstant.waitFor5Sec);
+
+// Access test metadata (set automatically by fixture)
+console.log(testConstant.jsonId);     // '3D035012'
+console.log(testConstant.testName);   // 'Validate Simple hole Creation...'
+```
+
+---
+
+## **4. Test Messages** (Validation Data)
+
+📁 **Location**: `testData/test-messages.js`
+
+### Message Categories
+
+| Category | Purpose | Example |
+|----------|---------|---------|
+| **Success** | Save/operation success messages | `success_save: 'File saved.'` |
+| **Warning** | Dialog/prompt text | `DeleteItemDialogText: 'Are you sure...'` |
+| **Error** | Error state validation | `componentPlacementError: 'Place operation failed.'` |
+
+### Usage Example
+
+```javascript
+const testMessages = require('../../../testData/test-messages');
+
+// Validate success message
+await expect(page.locator('.toast')).toHaveText(testMessages.success_save);
+
+// Validate warning dialog
+await expect(page.locator('.dialog-text')).toContainText(testMessages.DeleteItemDialogText);
+```
+
+---
+
+## **5. Centralized Exports** (Index Pattern)
+
+📁 **Location**: `testData/index.js`
+
+All test data exported from one central location:
+
+```javascript
+const { 
+  MODEL_COORDINATES, 
+  EXPECTED_MODEL_STATES, 
+  SKETCH_COORDINATES,
+  TEST_USERS,
+  getTestUser,
+  getCoordinates,
+} = require('./testData');
+```
+
+### Import Options
+
+```javascript
+// Option 1: Direct import (more common)
+const { MODEL_COORDINATES } = require('../../../../testData/coordinates/model-coordinates');
+
+// Option 2: Via index (centralized)
+const { MODEL_COORDINATES } = require('../../../../testData');
+```
+
+---
+
+## **DDT Patterns Summary**
+
+| Pattern | Implementation | Files | Example |
+|---------|---------------|-------|---------|
+| **Coordinate-Based** | Object key-value lookup | 50+ files | `MODEL_COORDINATES.CreateHoleTest_VerticalPlanarFace` |
+| **Expected State** | Object with model properties | 1 main file | `EXPECTED_MODEL_STATES.CreateHoleTest_SimpleHoleWithThroughBody` |
+| **User Pool** | `for...of` iteration | 1 file (33 users) | `deleteProjectsForAllUsers.spec.js` |
+| **Constants** | Module exports lookup | 2 files | `testConstant.waitFor5Sec` |
+| **Dynamic Lookup** | Helper functions | Via index | `getTestUser('member1')`, `getCoordinates(key)` |
+
+---
+
+## **Test Files Using DDT**
+
+### 3D Author Tests (150+ files)
+```
+tests/3DAuthor/3D008_HoleCommand/**/*.spec.js      → MODEL_COORDINATES
+tests/3DAuthor/3D009_BlendCommand/**/*.spec.js     → blendModelCoordinates
+tests/3DAuthor/3D010_ChamferCommand/**/*.spec.js   → chamferModelCoordinates
+tests/3DAuthor/3D011_BooleanCommands/**/*.spec.js  → MODEL_COORDINATES
+tests/3DAuthor/3D012_FacesCommands/**/*.spec.js    → MODEL_COORDINATES
+```
+
+### 2D Author Tests (80+ files)
+```
+tests/2DAuthor/2DFT0020_CreateDrawingCommand/**/*.spec.js           → MODEL_COORDINATES
+tests/2DAuthor/2DFT0021_BaseView/**/*.spec.js                       → DRAWING_COORDINATES
+tests/2DAuthor/2DFT0028_InCommandDrawingViewSettings/**/*.spec.js   → drawingCommandsCoordinates
+tests/2DAuthor/2DFT009_2DSectionViewCommand/**/*.spec.js            → draftModelCoordinates
+```
+
+### User Pool Tests
+```
+tests/deleteProjectsForAllUsers/deleteProjectsForAllUsers.spec.js   → TEST_USERS (33 users)
+```
+
+---
+
+## **Best Practices**
+
+### ✅ DO
+
+1. **Use coordinate keys from existing files**:
+   ```javascript
+   const holePosition = ['CreateHoleTest_VerticalPlanarFace'];
+   ```
+
+2. **Import expected states for validation**:
+   ```javascript
+   const expectedState = MODEL_COORDINATES.CreateHoleTest_SimpleHoleWithThroughBody;
+   await threeDAuthor.assertModel({ assertArray: expectedState }, {});
+   ```
+
+3. **Use test constants for timing**:
+   ```javascript
+   await page.waitForTimeout(testConstant.waitFor5Sec);
+   ```
+
+4. **Use test messages for text validation**:
+   ```javascript
+   await expect(toast).toHaveText(testMessages.success_save);
+   ```
+
+5. **Add new coordinates to appropriate files**:
+   ```javascript
+   // Add to model-coordinates.js when creating new test
+   NewFeature_SelectionPoint: [100.5, 200.3, 50.1],
+   ```
+
+### ❌ DON'T
+
+1. **Don't hardcode coordinates in test specs**:
+   ```javascript
+   // ❌ Bad
+   await page.click('canvas', { position: { x: 500, y: 300 } });
+   
+   // ✅ Good
+   const clickPosition = ['CreateHoleTest_VerticalPlanarFace'];
+   await holePage.executeHoleCommand({ holePosition: clickPosition }, {});
+   ```
+
+2. **Don't hardcode validation messages**:
+   ```javascript
+   // ❌ Bad
+   await expect(toast).toHaveText('File saved.');
+   
+   // ✅ Good
+   await expect(toast).toHaveText(testMessages.success_save);
+   ```
+
+3. **Don't use magic numbers for waits**:
+   ```javascript
+   // ❌ Bad
+   await page.waitForTimeout(5000);
+   
+   // ✅ Good
+   await page.waitForTimeout(testConstant.waitFor5Sec);
+   ```
+
+---
+
+## **Quick Reference**
+
+```javascript
+// === COORDINATES ===
+const { MODEL_COORDINATES } = require('../../../../testData/coordinates/model-coordinates');
+const { SKETCH_COORDINATES } = require('../../../../testData/coordinates/sketch-coordinates');
+const { EXPECTED_MODEL_STATES } = require('../../../../testData/coordinates/expected-model-states');
+
+// === USERS ===
+const { getTestUser } = require('../../../../testData/test-users/test-users');
+
+// === CONSTANTS & MESSAGES ===
+const testConstant = require('../../../../testData/test-constant');
+const testMessages = require('../../../../testData/test-messages');
+
+// === USAGE ===
+// Coordinates
+const holePosition = ['CreateHoleTest_VerticalPlanarFace'];
+
+// Expected state
+const expectedState = MODEL_COORDINATES.CreateHoleTest_SimpleHoleWithThroughBody;
+
+// Users
+const user = getTestUser('member1');
+
+// Timing
+await page.waitForTimeout(testConstant.waitFor5Sec);
+
+// Messages
+await expect(toast).toHaveText(testMessages.success_save);
+```
