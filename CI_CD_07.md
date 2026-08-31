@@ -447,3 +447,235 @@ Artifacts are output files generated during pipeline execution, such as HTML rep
 ### Explain your project's CI/CD workflow.
 
 In our project, automation changes are developed on feature branches. After creating an MR and code review, a GitLab pipeline is manually triggered on the MR branch. The pipeline executes Playwright tests, generates Allure reports and uploads artifacts such as screenshots, videos and traces. Once the pipeline passes and approvals are complete, the MR is merged.
+
+
+Suppose you create a Merge Request.
+
+You click:
+
+```
+Run Pipeline
+```
+
+What actually happens?
+
+### Step 1: Pipeline starts
+
+```
+GitLab
+ ↓
+Pipeline created
+```
+
+The pipeline reads your:
+
+```
+.gitlab-ci.yml
+```
+
+* * * * *
+
+### Step 2: Pipeline checks stages
+
+Suppose:
+
+```
+stages:
+  - test
+```
+
+GitLab understands:
+
+```
+Pipeline
+  ↓
+TEST STAGE
+```
+
+* * * * *
+
+### Step 3: Pipeline finds the job
+
+```
+playwright-tests:
+  stage: test
+```
+
+GitLab understands:
+
+```
+TEST STAGE
+     ↓
+playwright-tests JOB
+```
+
+* * * * *
+
+### Step 4: Runner takes the job
+
+```
+GitLab
+   ↓
+Assign Job
+   ↓
+GitLab Runner
+```
+
+Runner prepares an environment.
+
+For example:
+
+```
+Linux Machine / Docker Container
+```
+
+* * * * *
+
+### Step 5: Runner executes script
+
+```
+script:
+  - npm install
+  - npx playwright install
+  - npx playwright test
+```
+
+Runner actually runs:
+
+```
+npm install
+     ↓
+npx playwright install
+     ↓
+npx playwright test
+```
+
+* * * * *
+
+### Step 6: Test results are generated
+
+```
+Playwright Tests
+       ↓
+Screenshots
+Videos
+Trace
+Allure Results
+```
+
+* * * * *
+
+### Step 7: Artifacts are saved
+
+```
+artifacts:
+  paths:
+    - playwright-report/
+    - allure-results/
+    - test-results/
+```
+
+GitLab saves these files.
+
+* * * * *
+
+YOUR COMPLETE FLOW
+==================
+
+This is probably the easiest way to understand your actual company pipeline:
+
+```
+                    YOU
+                     │
+                     ▼
+              Push Code / MR
+                     │
+                     ▼
+               START PIPELINE
+                     │
+                     ▼
+        ┌────────────────────────┐
+        │       PIPELINE         │
+        │  (Complete workflow)   │
+        └───────────┬────────────┘
+                    │
+                    ▼
+        ┌────────────────────────┐
+        │         STAGE          │
+        │         TEST           │
+        │   (Major phase)        │
+        └───────────┬────────────┘
+                    │
+                    ▼
+        ┌────────────────────────┐
+        │          JOB           │
+        │   playwright-tests     │
+        │   (Specific task)      │
+        └───────────┬────────────┘
+                    │
+                    ▼
+        ┌────────────────────────┐
+        │         RUNNER         │
+        │  Machine doing work    │
+        └───────────┬────────────┘
+                    │
+                    ▼
+        ┌────────────────────────┐
+        │         SCRIPT         │
+        │                        │
+        │ npm install            │
+        │ playwright install     │
+        │ playwright test        │
+        └───────────┬────────────┘
+                    │
+                    ▼
+              TEST EXECUTION
+                    │
+                    ▼
+                ARTIFACTS
+```
+
+Your `.gitlab-ci.yml` again
+===========================
+
+```
+stages:
+  - test
+
+playwright-tests:
+  stage: test
+
+  script:
+    - npm install
+    - npx playwright install
+    - npx playwright test
+
+  artifacts:
+    when: always
+
+    paths:
+      - playwright-report/
+      - allure-results/
+      - test-results/
+```
+
+Read it like English:
+
+> **Pipeline has a TEST stage. Inside the TEST stage, there is a job called playwright-tests. A Runner picks up this job and executes the commands written under script. After execution, it saves the reports and results as artifacts.**
+
+🔥 **This is the complete concept.**
+
+* * * * *
+
+One-line memory trick
+=====================
+
+| Term | Think of it as |
+| --- | --- |
+| **CI/CD** | Complete automation system |
+| **Pipeline** | Complete workflow |
+| **Stage** | Major phase |
+| **Job** | Specific task |
+| **Script** | Commands/instructions |
+| **Runner** | Machine/agent doing the work |
+| **Artifact** | Output saved after execution |
