@@ -653,3 +653,332 @@ Playwright API
 ```
 
 Fixtures + POM + BasePage together create a scalable Playwright automation framework.
+
+
+# Playwright Fixtures Guide
+
+## Top 5-6 Most Used Fixtures in company repo
+
+---
+
+## **1. `page`**
+
+**Type**: Playwright `Page` instance  
+**Usage**: Pass to feature-specific page objects, direct Playwright operations
+
+```javascript
+test('my test', async ({ page }) => {
+  // Instantiate feature-specific page objects
+  const holePage = new HolePage(page, threeDAuthor);
+  const sketchPage = new SketchPage(page, threeDAuthor);
+  
+  // Direct page operations (when needed)
+  await page.waitForLoadState('networkidle');
+});
+```
+
+---
+
+## **2. `loginPage`**
+
+**Type**: `LoginPage` instance  
+**Usage**: Handle authentication (used in almost every test)
+
+```javascript
+test('my test', async ({ loginPage }) => {
+  // Standard login flow
+  await loginPage.performLogin();
+  
+  // Custom navigation
+  await loginPage.navigate('/custom-path');
+  
+  // Login with specific user type
+  await loginPage.performLogin({ userType: 'admin' });
+});
+```
+
+**Common Methods**:
+- `performLogin()` - Full login flow
+- `navigate(path)` - Navigate to specific URL
+
+---
+
+## **3. `threeDAuthor`**
+
+**Type**: `ThreeDAuthorPage` instance  
+**Usage**: Core 3D Author operations (most important fixture)
+
+```javascript
+test('my test', async ({ threeDAuthor }) => {
+  // Open file in 3D Author
+  await threeDAuthor.openFileIn3DAuthor({
+    projectName: '3D008_HoleCommand',
+    fileName: 'CreateHoleTestFile.prt',
+    replace: false,
+    source: 'file',
+    uploadtoHomeFolder: false,
+    newProjectFlag: false,
+  });
+  
+  // Execute commands
+  await threeDAuthor.clickHoleCommand({}, {});
+  await threeDAuthor.clickSketchCommand({}, {});
+  await threeDAuthor.clickExtrudeCommand({}, {});
+  
+  // Undo/Redo operations
+  await threeDAuthor.clickUndo({});
+  await threeDAuthor.clickRedo({});
+  
+  // Model assertions
+  await threeDAuthor.assertModel({
+    assertArray: MODEL_COORDINATES.ExpectedState,
+  }, {});
+});
+```
+
+**Common Methods**:
+- `openFileIn3DAuthor()` - Open files in 3D Author
+- `clickHoleCommand()`, `clickSketchCommand()`, `clickExtrudeCommand()` - Command clicks
+- `clickUndo()`, `clickRedo()` - Undo/redo operations
+- `assertModel()` - Model state validation
+- `close3DAuthor()` - Close 3D Author (with save prompts)
+- `Save_SaveAsFile()` - Save operations
+
+---
+
+## **4. `projectsPage`**
+
+**Type**: `ProjectsPage` instance  
+**Usage**: Project selection and management
+
+```javascript
+test('my test', async ({ projectsPage }) => {
+  // Select existing project
+  await projectsPage.selectProject('ProjectName');
+  
+  // Open project
+  await projectsPage.openProject({ 
+    projectName: 'MyProject' 
+  });
+  
+  // Create new project
+  await projectsPage.createProject({ 
+    name: 'NewProject',
+    description: 'Test project' 
+  });
+});
+```
+
+**Common Methods**:
+- `selectProject(name)` - Select project by name
+- `openProject()` - Open project
+- `createProject()` - Create new project
+
+---
+
+## **5. `testConstantInitializer`** ⚡ (Auto)
+
+**Type**: Auto fixture (runs automatically)  
+**Usage**: Extracts test metadata from title, no declaration needed
+
+```javascript
+// Title format: "testId - testName"
+test('3D035012 - Validate Simple hole Creation', async ({ }) => {
+  // Automatically sets (no code needed):
+  // testConstant.jsonId = '3D035012'
+  // testConstant.testName = 'Validate Simple hole Creation'
+  // testConstant.triggeredBy = 'user@email.com' (from CI/CD)
+  // testConstant.pipelineId = '12345' (from GitLab CI)
+  
+  // Access in page objects:
+  console.log(testConstant.jsonId); // '3D035012'
+});
+```
+
+**What it does**:
+- Parses test title into `testId` and `testName`
+- Detects CI/CD pipeline information
+- Sets values in `testConstant` for use in page objects
+- **MUST run first** - declared first in base-test.js
+
+**Environment Variables Used**:
+- `TEST_TRIGGERED_BY` - Manual trigger source
+- `GITLAB_USER_LOGIN` - GitLab user
+- `CI_PIPELINE_ID` - GitLab pipeline ID
+
+---
+
+## **6. `failureScreenshot`** ⚡ (Auto)
+
+**Type**: Auto fixture (captures on failure)  
+**Usage**: Automatically captures full-page screenshot on test failure
+
+```javascript
+test('my test', async ({ page }) => {
+  // If test fails, screenshot is automatically captured
+  // and attached to Allure/HTML report
+  // No explicit code needed
+  
+  await page.click('.some-button'); // If this fails...
+  // Screenshot is captured automatically
+});
+```
+
+**Behavior**:
+- Captures full-page screenshot on test failure
+- Also captures when `captureAllArtifacts` is enabled
+- Stored in `testInfo.failureScreenshot`
+- Automatically attached to test reports by `artifactCollector`
+
+**Configuration**:
+```javascript
+// In playwright.config.js
+captureAllArtifacts: process.env.CAPTURE_ALL_ARTIFACTS === 'true'
+```
+
+---
+
+## **Typical Test Signature**
+
+Most tests use this combination of fixtures:
+
+```javascript
+const { test, expect } = require('../../../base-test');
+const { HolePage } = require('../../../../page-objects/3DAuthor');
+
+test(`${testId} - ${testName}`, 
+  { tag: ['@basic', '@ext-basic'] }, 
+  async ({ page, loginPage, projectsPage, threeDAuthor }) => {
+    // 👆 These 4 are the most common combination
+    
+    // Instantiate feature-specific page objects
+    const holePage = new HolePage(page, threeDAuthor);
+    
+    await test.step('Step 1: Login', async () => {
+      await loginPage.performLogin();
+    });
+    
+    await test.step('Step 2: Open file', async () => {
+      await threeDAuthor.openFileIn3DAuthor({
+        projectName: 'MyProject',
+        fileName: 'file.prt',
+        replace: false,
+        source: 'file',
+      });
+    });
+    
+    // Continue with test steps...
+  }
+);
+```
+
+---
+
+## **Other Available Fixtures**
+
+### **`baseURL`** (Configuration)
+- **Type**: `string`
+- **Usage**: Resolves environment URL from `TEST_ENVIRONMENT`
+```javascript
+test('my test', async ({ baseURL }) => {
+  console.log(`Testing against: ${baseURL}`);
+});
+```
+
+### **`context`** (Override)
+- **Type**: `BrowserContext`
+- **Usage**: Pre-configured browser context with:
+  - Viewport: 1920x1080
+  - HTTPS errors: ignored
+  - Video recording: enabled
+  - Folder-based authentication
+
+### **`artifactCollector`** ⚡ (Auto)
+- **Type**: Auto fixture
+- **Usage**: Collects screenshots, videos, Atlas sessions
+- Runs last (teardown in reverse order)
+
+### **`atlasSessionContext`** ⚡ (Auto)
+- **Type**: Auto fixture
+- **Usage**: Manages Atlas session tracking
+
+### **`autoUserPoolCleanup`** ⚡ (Auto)
+- **Type**: Auto fixture
+- **Usage**: User pool management when `USE_USER_POOL=true`
+
+### **`customCursorSetup`** ⚡ (Auto)
+- **Type**: Auto fixture
+- **Usage**: Injects custom cursor overlay for videos
+
+---
+
+## **Fixture Execution Order**
+
+```
+1. testConstantInitializer (setup)    ⚡ Auto
+2. autoUserPoolCleanup (setup)        ⚡ Auto
+3. atlasSessionContext (setup)        ⚡ Auto
+4. customCursorSetup (setup)          ⚡ Auto
+5. context (setup)
+6. page (setup)
+7. loginPage, projectsPage, threeDAuthor (setup)
+8. baseURL (setup)
+9. failureScreenshot (setup)          ⚡ Auto
+   
+   --- TEST EXECUTION ---
+   
+10. failureScreenshot (teardown)      ⚡ Auto
+11. baseURL (teardown)
+12. loginPage, projectsPage, threeDAuthor (teardown)
+13. page (teardown)
+14. context (teardown)
+15. customCursorSetup (teardown)      ⚡ Auto
+16. atlasSessionContext (teardown)    ⚡ Auto
+17. autoUserPoolCleanup (teardown)    ⚡ Auto
+18. testConstantInitializer (teardown) ⚡ Auto
+19. artifactCollector (teardown)       ⚡ Auto - LAST
+```
+
+---
+
+## **Best Practices**
+
+1. **Always declare fixtures you use** in test signature:
+   ```javascript
+   async ({ page, loginPage, threeDAuthor }) => { }
+   ```
+
+2. **Use `page` for feature-specific POs**:
+   ```javascript
+   const holePage = new HolePage(page, threeDAuthor);
+   ```
+
+3. **Follow title format** for `testConstantInitializer`:
+   ```javascript
+   test('3D035012 - Validate Simple hole Creation', ...)
+   ```
+
+4. **Auto fixtures run without declaration** - no need to add them to signature
+
+5. **Wrap all actions in `test.step()`**:
+   ```javascript
+   await test.step('Step 1: Description', async () => {
+     await loginPage.performLogin();
+   });
+   ```
+
+---
+
+## **Quick Reference**
+
+| Fixture | Type | Auto? | Most Common Use |
+|---------|------|-------|-----------------|
+| `page` | Page | No | Feature-specific page objects |
+| `loginPage` | LoginPage | No | Authentication |
+| `threeDAuthor` | ThreeDAuthorPage | No | 3D Author operations |
+| `projectsPage` | ProjectsPage | No | Project management |
+| `testConstantInitializer` | Void | ✅ Yes | Test metadata extraction |
+| `failureScreenshot` | Void | ✅ Yes | Failure screenshots |
+| `artifactCollector` | Void | ✅ Yes | Artifact collection |
+| `baseURL` | String | No | Environment URL |
+| `context` | BrowserContext | No | Pre-configured context |
