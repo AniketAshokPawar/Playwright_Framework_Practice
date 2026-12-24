@@ -447,6 +447,17 @@ test.describe('3D008_HoleCommand - Create Simple Hole', () => {
 5. **Consistent test structure** - all tests follow the same pattern"
 
 ---
+# How the Framework Extends Playwright
+
+| What the framework does | Where it’s implemented |
+|---|---|
+| **Adds page-object fixtures.** The base test creates `loginPage`, `projectsPage`, and `threeDAuthor` so a spec can request them as test arguments. | [base-test.js, lines 43–44 and 229–239](tests/base-test.js#L43-L44). The tagged [spec, lines 10–17](tests/2DAuthor/2DFT0020_CreateDrawingCommand/2DFT000004.spec.js#L10-L17) imports this custom `test` and requests those fixtures. |
+| **Extracts test ID and name from the test title.** It puts them in shared test constants for other code to use. | [base-test.js, lines 46–60](tests/base-test.js#L46-L60). The spec title uses the `testId - testName` format at [line 17](tests/2DAuthor/2DFT0020_CreateDrawingCommand/2DFT000004.spec.js#L17). Separately, the progress reporter reads `@testId`, owner, author, and title from the spec’s comments in [test-progress-reporter.js, lines 267–304](reporters/test-progress-reporter.js#L267-L304). |
+| **Captures and attaches failure artifacts.** A fixture takes a screenshot; another attaches screenshots and videos to the test result when the test fails (or all-artifact capture is enabled). | [base-test.js, lines 90–140](tests/base-test.js#L90-L140) and [lines 184–220, 254–273](tests/base-test.js#L184-L220). The capture policy is also configured in [playwright.config.js, lines 458–462](playwright.config.js#L458-L462). |
+| **Sends results to Allure and other reporters.** | Reporter setup is in [playwright.config.js, lines 393–414](playwright.config.js#L393-L414). The Allure results directory is `allure-results`. |
+| **Handles authentication and cleanup.** The login flow supports user-pool users and reuse of folder-level saved authentication. Global teardown frees an active user and cleans up the session, unless persistent-auth mode is enabled. | [login.page.js, lines 260–394](page-objects/login.page.js#L260-L394), [globalTeardown.js, lines 18–40](globalTeardown.js#L18-L40), and its configuration at [playwright.config.js, line 151](playwright.config.js#L151). |
+
+> The framework extends Playwright’s `test` with custom fixtures and exports it for specs to use. It does not replace the entire Playwright API; `expect` is exported directly from Playwright. Also, conventions such as using `test.step()` are followed by specs but are not automatically enforced by this wrapper.
 
 
 ## 💡 Key Takeaways
