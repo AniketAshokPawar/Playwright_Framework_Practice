@@ -1616,7 +1616,18 @@ users.json
 ```
 
 ---
+# User pool and CI - short notes
 
+- The full-suite pipeline has **17 parallel jobs**, with **one Playwright worker per job**.
+- Each worker can be assigned multiple spec folders, which it runs **sequentially**. Different jobs run in parallel.
+- On the first pool-backed login in a folder, the worker allocates a user. Subsequent specs in that folder normally reuse the user and authentication.
+- When moving to another folder, the worker normally allocates a new user and releases the previous one. It doesn't keep one user for the entire job.
+- Typically, around **17 users** are allocated when all jobs are active. Briefly more can be allocated during folder changes.
+- The repo lists **55 standard** and **9 Canary** members; actual live availability depends on the pool service.
+
+---
+
+---
 Benefits:
 
 - Avoid hardcoded users
