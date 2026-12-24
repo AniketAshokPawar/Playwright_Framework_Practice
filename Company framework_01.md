@@ -157,9 +157,11 @@ module.exports = defineConfig({
 |---------|-------|---------|
 | `testDir` | `./tests` | Where test spec files are located |
 | `workers` | `1` | Sequential execution (no parallel tests) |
-| `timeout` | `900000` ms (15 min) | Long timeout for slow NX cloud operations |
+| `test timeout` | `900000` ms (15 min) | Long timeout for slow NX cloud operations |
+| `action timeout` | `60000` ms (1 min) | action timeout for slow NX cloud operations |
+| `navigation timeout` | `120000` ms (2 min) | navigation timeout for slow NX cloud operations |
+| `expect.timeout` | `15000` ms (15 sec) | Max wait time for assertions |
 | `fullyParallel` | `false` | Tests run one-by-one |
-| `expect.timeout` | `15000` ms | Max wait time for assertions |
 | `reporter` | `['list', 'allure-playwright']` | Console + Allure reporting |
 
 ---
