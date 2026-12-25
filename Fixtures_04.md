@@ -9,7 +9,7 @@ In a framework, fixtures are mainly used to:
 - Create Page Objects automatically
 - Avoid creating objects manually in every test
 - Provide reusable objects directly to test cases
-
+- In-built Playwright fixtures e.g. - Browser, context, Page, BaseUrl, Viewport, headless etc.
 ---
 
 # Why do we need Custom Fixtures?
