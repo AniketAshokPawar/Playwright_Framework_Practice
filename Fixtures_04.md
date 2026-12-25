@@ -982,3 +982,13 @@ test('my test', async ({ baseURL }) => {
 | `artifactCollector` | Void | ✅ Yes | Artifact collection |
 | `baseURL` | String | No | Environment URL |
 | `context` | BrowserContext | No | Pre-configured context |
+
+---
+# When to Make a Page Object a Fixture
+
+Create a fixture when the page object is used by many tests and has common setup or dependencies you want to manage in one place.
+
+Create it directly in a test when it is only needed by a few feature-specific tests or its setup is unique to that test.
+
+**Rule of thumb:** Fixtures are for reusable object setup—not for individual page-object methods.
+
